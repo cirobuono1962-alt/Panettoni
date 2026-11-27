@@ -29,6 +29,12 @@ service cloud.firestore {
       allow create, update, delete: if scrive();
     }
 
+    match /produzioni/{id} {
+      allow read: if autenticato();
+      allow create: if scrive();
+      allow delete: if autenticato() && ruolo() == 'admin';
+    }
+
     match /categorie/{id} {
       allow read: if autenticato();
       allow write: if autenticato() && ruolo() == 'admin';

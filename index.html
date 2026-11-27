@@ -66,10 +66,15 @@
       <div class="container">
         <div class="barra-azioni">
           <span class="testo-secondario">Giacenza reale, prenotati e disponibili</span>
-          <button id="btn-nuovo-articolo" class="btn btn-accento btn-piccolo nascosto">+ Gusto</button>
+          <span>
+            <button id="btn-nuova-produzione" class="btn btn-primario btn-piccolo nascosto">+ Produzione</button>
+            <button id="btn-nuovo-articolo" class="btn btn-accento btn-piccolo nascosto">+ Gusto</button>
+          </span>
         </div>
         <div id="riepilogo-articoli" class="riepilogo"></div>
         <div id="lista-articoli" class="lista"><div class="stato-vuoto">Caricamento...</div></div>
+        <h3 style="margin:24px 0 10px;font-size:1rem;color:var(--c1-scuro)">Produzioni recenti</h3>
+        <div id="lista-produzioni" class="lista"></div>
       </div>
     </div>
   </div>
@@ -108,6 +113,25 @@
     </div>
   </div>
 
+  <div id="modale-produzione" class="overlay nascosto">
+    <div class="modale">
+      <h2>Nuova produzione</h2>
+      <form id="form-produzione">
+        <div class="campo">
+          <label for="prod-data">Data produzione</label>
+          <input type="date" id="prod-data" required />
+        </div>
+        <div class="campo"><label>Panettoni prodotti (quantità)</label></div>
+        <div id="prod-righe"></div>
+        <div id="prod-totale" class="riepilogo"></div>
+        <div class="modale-azioni">
+          <button type="button" id="btn-annulla-produzione" class="btn btn-secondario">Chiudi</button>
+          <button type="submit" id="btn-salva-produzione" class="btn btn-accento">Salva</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div id="modale-articolo" class="overlay nascosto">
     <div class="modale">
       <h2 id="modale-titolo-articolo">Nuovo gusto</h2>
@@ -117,7 +141,7 @@
           <input type="text" id="art-nome" required placeholder="Es. Classico" />
         </div>
         <div class="campo">
-          <label for="art-quantita">Giacenza reale in magazzino</label>
+          <label for="art-quantita">Giacenza reale (usa per correggere l'inventario)</label>
           <input type="number" id="art-quantita" required min="0" step="1" inputmode="numeric" value="0" />
         </div>
         <div class="campo">
