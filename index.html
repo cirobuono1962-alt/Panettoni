@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Panettoni</title>
+  <meta name="theme-color" content="#1f6f5c" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+  <div id="vista-login">
+    <div class="login-box">
+      <h2>🎄 Panettoni</h2>
+      <form id="form-login">
+        <div class="campo">
+          <label for="login-email">Email</label>
+          <input type="email" id="login-email" required autocomplete="username" />
+        </div>
+        <div class="campo">
+          <label for="login-password">Password</label>
+          <input type="password" id="login-password" required autocomplete="current-password" />
+        </div>
+        <button type="submit" id="btn-login" class="btn btn-primario btn-blocco">Accedi</button>
+        <div class="errore-msg" id="login-errore"></div>
+        <button type="button" id="btn-password-dimenticata" class="link-btn">Password dimenticata?</button>
+        <div id="reset-messaggio" class="reset-msg"></div>
+      </form>
+    </div>
+  </div>
+
+  <div id="vista-app" class="nascosto">
+    <header class="app-header">
+      <h1>🎄 Panettoni</h1>
+      <div class="utente-info">
+        <span id="nome-utente"></span>
+        <button id="btn-cambia-password" class="btn btn-secondario btn-piccolo">🔑</button>
+        <button id="btn-logout" class="btn btn-secondario btn-piccolo">Esci</button>
+      </div>
+    </header>
+
+    <div class="tab-bar">
+      <button class="tab-btn attivo" data-tab="ordini">📋 Ordini</button>
+      <button class="tab-btn" data-tab="magazzino">📦 Magazzino</button>
+    </div>
+
+    <div id="tab-ordini" class="tab-content attivo">
+      <div class="container">
+        <div class="toolbar">
+          <input type="text" id="input-ricerca-ordini" placeholder="Cerca cliente..." />
+          <select id="select-stato-ordini">
+            <option value="prenotato">Da ritirare</option>
+            <option value="ritirato">Ritirati</option>
+            <option value="">Tutti</option>
+          </select>
+        </div>
+        <div id="riepilogo-ordini" class="riepilogo"></div>
+        <div id="lista-ordini" class="lista"><div class="stato-vuoto">Caricamento...</div></div>
+      </div>
+      <button id="fab-ordine" class="fab nascosto" title="Nuova prenotazione">+</button>
+    </div>
+
+    <div id="tab-magazzino" class="tab-content">
+      <div class="container">
+        <div class="barra-azioni">
+          <span class="testo-secondario">Giacenza reale, prenotati e disponibili</span>
+          <button id="btn-nuovo-articolo" class="btn btn-accento btn-piccolo nascosto">+ Gusto</button>
+        </div>
+        <div id="riepilogo-articoli" class="riepilogo"></div>
+        <div id="lista-articoli" class="lista"><div class="stato-vuoto">Caricamento...</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="modale-ordine" class="overlay nascosto">
+    <div class="modale">
+      <h2 id="modale-titolo-ordine">Nuova prenotazione</h2>
+      <form id="form-ordine">
+        <div class="campo">
+          <label for="ord-cliente">Cliente</label>
+          <input type="text" id="ord-cliente" required placeholder="Nome cliente" />
+        </div>
+        <div class="riga-due">
+          <div class="campo">
+            <label for="ord-telefono">Telefono</label>
+            <input type="tel" id="ord-telefono" inputmode="tel" />
+          </div>
+          <div class="campo">
+            <label for="ord-data">Data ritiro</label>
+            <input type="date" id="ord-data" required />
+          </div>
+        </div>
+        <div class="campo"><label>Panettoni (quantità)</label></div>
+        <div id="ord-righe"></div>
+        <div id="ord-totale" class="riepilogo"></div>
+        <div class="campo">
+          <label for="ord-note">Note</label>
+          <textarea id="ord-note" rows="2"></textarea>
+        </div>
+        <div class="modale-azioni">
+          <button type="button" id="btn-annulla-ordine" class="btn btn-secondario">Chiudi</button>
+          <button type="submit" id="btn-salva-ordine" class="btn btn-accento">Salva</button>
+        </div>
+        <div id="ord-azioni-extra"></div>
+      </form>
+    </div>
+  </div>
+
+  <div id="modale-articolo" class="overlay nascosto">
+    <div class="modale">
+      <h2 id="modale-titolo-articolo">Nuovo gusto</h2>
+      <form id="form-articolo">
+        <div class="campo">
+          <label for="art-nome">Gusto</label>
+          <input type="text" id="art-nome" required placeholder="Es. Classico" />
+        </div>
+        <div class="campo">
+          <label for="art-quantita">Giacenza reale in magazzino</label>
+          <input type="number" id="art-quantita" required min="0" step="1" inputmode="numeric" value="0" />
+        </div>
+        <div class="campo">
+          <label for="art-scorta">Scorta minima disponibile (avviso Telegram)</label>
+          <input type="number" id="art-scorta" min="0" step="1" inputmode="numeric" placeholder="Vuoto = nessun avviso" />
+        </div>
+        <div class="campo">
+          <label for="art-scadenza">Data scadenza (opzionale)</label>
+          <div class="riga-input">
+            <input type="date" id="art-scadenza" />
+            <button type="button" id="btn-cancella-scadenza" class="btn-x" title="Rimuovi scadenza">✕</button>
+          </div>
+        </div>
+        <div class="campo">
+          <label for="art-preavviso">Avvisa con anticipo di</label>
+          <select id="art-preavviso">
+            <option value="7">7 giorni prima</option>
+            <option value="15">15 giorni prima</option>
+            <option value="30" selected>30 giorni prima</option>
+            <option value="60">60 giorni prima</option>
+            <option value="90">90 giorni prima</option>
+          </select>
+        </div>
+        <div class="campo">
+          <label for="art-note">Note</label>
+          <textarea id="art-note" rows="2"></textarea>
+        </div>
+        <div class="modale-azioni">
+          <button type="button" id="btn-annulla-articolo" class="btn btn-secondario">Annulla</button>
+          <button type="submit" id="btn-salva-articolo" class="btn btn-accento">Salva</button>
+        </div>
+        <div id="art-azioni-extra"></div>
+      </form>
+    </div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/magazzino.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
