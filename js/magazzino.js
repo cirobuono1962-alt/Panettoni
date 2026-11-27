@@ -78,3 +78,24 @@ async function cambiaStatoOrdine(ordine, nuovoStato) {
   });
   await batch.commit();
 }
+
+// ---- Produzione: registra e aumenta la giacenza ----
+async function registraProduzione(data, righe) {
+  const FV = firebase.firestore.FieldValue;
+  const batch = db.batch();
+  Object.entries(righe).forEach(([artId, q]) => {
+    batch.set(db.collection("produzioni").doc(), {
+      articoloId: artId, quantita: q, data, creatoIl: FV.serverTimestamp(), creatoDa: currentUser.uid
+    });
+    batch.update(db.collection("articoli").doc(artId), { quantita: FV.increment(q) });
+  });
+  await batch.commit();
+}
+
+async function annullaProduzione(p) {
+  const FV = firebase.firestore.FieldValue;
+  const batch = db.batch();
+  batch.delete(db.collection("produzioni").doc(p.id));
+  batch.update(db.collection("articoli").doc(p.articoloId), { quantita: FV.increment(-Number(p.quantita)) });
+  await batch.commit();
+}
