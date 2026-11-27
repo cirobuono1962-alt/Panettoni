@@ -1,7 +1,7 @@
 // APP: un solo DOMContentLoaded
 document.addEventListener("DOMContentLoaded", () => {
   const $ = (id) => document.getElementById(id);
-  let articoli = [], ordini = [];
+  let articoli = [], ordini = [], produzioni = [];
   let editArt = null, editOrd = null;
   let unsubs = [];
 
@@ -88,7 +88,22 @@ document.addEventListener("DOMContentLoaded", () => {
     $("riepilogo-ordini").textContent = `${da.length} ordini da ritirare · ${pz} pezzi prenotati`;
   }
 
-  function renderTutto() { renderMagazzino(); renderOrdini(); }
+  function renderProduzioni() {
+    const l = produzioni.slice().sort((a, b) => (b.data || "").localeCompare(a.data || "")).slice(0, 30);
+    $("lista-produzioni").innerHTML = l.length ? l.map((p) =>
+      `<div class="card" data-id="${esc(p.id)}"><div class="info"><div class="titolo">${esc(nomeArt(p.articoloId))}</div>
+       <div class="dettagli">Prodotti il ${formattaData(p.data)}</div></div><div class="qta">+${p.quantita}</div></div>`
+    ).join("") : '<div class="testo-secondario">Nessuna produzione registrata.</div>';
+  }
+  $("lista-produzioni").addEventListener("click", async (e) => {
+    const c = e.target.closest(".card");
+    if (!c || !isAdmin()) return;
+    const p = produzioni.find((x) => x.id === c.dataset.id);
+    if (!p || !confirm("Annullare questa produzione (" + p.quantita + "× " + nomeArt(p.articoloId) + ")?\nLa giacenza verrà ridotta di " + p.quantita + ".")) return;
+    try { await annullaProduzione(p); } catch (err) { alert("Errore: " + err.message); }
+  });
+
+  function renderTutto() { renderMagazzino(); renderOrdini(); renderProduzioni(); }
   ["input-ricerca-ordini", "select-stato-ordini"].forEach((id) => $(id).addEventListener("input", renderOrdini));
   $("lista-articoli").addEventListener("click", (e) => { const c = e.target.closest(".card"); if (c) apriArticolo(c.dataset.id); });
   $("lista-ordini").addEventListener("click", (e) => { const c = e.target.closest(".card"); if (c) apriOrdine(c.dataset.id); });
@@ -235,6 +250,41 @@ document.addEventListener("DOMContentLoaded", () => {
     b.disabled = false;
   });
 
+  // ---------- Modale produzione ----------
+  function aggiornaTotaleProd() {
+    let t = 0;
+    document.querySelectorAll("#prod-righe .riga-ordine input").forEach((i) => { t += Number(i.value) || 0; });
+    $("prod-totale").textContent = "Totale: " + t + " pezzi";
+  }
+  $("prod-righe").addEventListener("input", aggiornaTotaleProd);
+  $("btn-nuova-produzione").addEventListener("click", () => {
+    $("prod-data").value = oggiISO();
+    $("prod-righe").innerHTML = articoli.length ? articoli.map((a) =>
+      `<div class="riga-ordine" data-id="${esc(a.id)}"><div class="nome">${esc(a.nome)}<small>in magazzino: ${Number(a.quantita) || 0}</small></div>
+       <input type="number" class="qty-input" min="0" step="1" inputmode="numeric" placeholder="0" /></div>`
+    ).join("") : '<div class="stato-vuoto">Aggiungi prima i gusti.</div>';
+    aggiornaTotaleProd();
+    $("modale-produzione").classList.remove("nascosto");
+  });
+  const chiudiProd = () => $("modale-produzione").classList.add("nascosto");
+  $("btn-annulla-produzione").addEventListener("click", chiudiProd);
+  $("modale-produzione").addEventListener("click", (e) => { if (e.target === $("modale-produzione")) chiudiProd(); });
+  $("form-produzione").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!puoScrivere()) return;
+    const righe = {};
+    document.querySelectorAll("#prod-righe .riga-ordine").forEach((r) => {
+      const q = Math.floor(Number(r.querySelector("input").value) || 0);
+      if (q > 0) righe[r.dataset.id] = q;
+    });
+    if (!Object.keys(righe).length) { alert("Inserisci almeno una quantità."); return; }
+    const b = $("btn-salva-produzione");
+    b.disabled = true;
+    try { await registraProduzione($("prod-data").value, righe); chiudiProd(); }
+    catch (err) { alert("Errore nel salvataggio: " + err.message); }
+    b.disabled = false;
+  });
+
   // ---------- Stato autenticazione ----------
   onAuthChange((user, errMsg) => {
     unsubs.forEach((u) => u()); unsubs = [];
@@ -250,10 +300,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const w = puoScrivere();
     $("fab-ordine").classList.toggle("nascosto", !w);
     $("btn-nuovo-articolo").classList.toggle("nascosto", !w);
+    $("btn-nuova-produzione").classList.toggle("nascosto", !w);
     unsubs.push(ascolta("articoli", "nome", (l, err) => {
       if (err) { $("lista-articoli").innerHTML = '<div class="stato-vuoto">Errore: ' + esc(err.message) + "</div>"; return; }
       articoli = l; renderTutto();
     }));
+    unsubs.push(ascolta("produzioni", "data", (l) => { produzioni = l; renderProduzioni(); }));
     unsubs.push(ascolta("ordini", "dataRitiro", (l, err) => {
       if (err) { $("lista-ordini").innerHTML = '<div class="stato-vuoto">Errore: ' + esc(err.message) + "</div>"; return; }
       ordini = l; renderTutto();
