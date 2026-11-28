@@ -265,6 +265,114 @@ document.addEventListener("DOMContentLoaded", () => {
     b.disabled = false;
   });
 
+  // ---------- PDF ----------
+  function caricaScript(src) {
+    return new Promise((res, rej) => {
+      const s = document.createElement("script");
+      s.src = src; s.onload = res; s.onerror = () => rej(new Error("Caricamento libreria PDF fallito (controlla la connessione)"));
+      document.head.appendChild(s);
+    });
+  }
+  async function conRetry(src) {
+    for (let i = 0; i < 3; i++) { try { await caricaScript(src); return; } catch (e) { if (i === 2) throw e; } }
+  }
+  async function preparaPdf() {
+    if (!window.jspdf) await conRetry("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
+    if (!window.jspdf.jsPDF.API.autoTable) await conRetry("https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js");
+    return window.jspdf.jsPDF;
+  }
+  async function esportaPdf(doc, nome) {
+    const blob = doc.output("blob");
+    const file = new File([blob], nome, { type: "application/pdf" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: nome }); return; }
+      catch (e) { if (e.name === "AbortError") return; }
+    }
+    doc.save(nome);
+  }
+
+  $("btn-pdf-ordini").addEventListener("click", async () => {
+    const l = ordini.filter((o) => o.stato === "prenotato").sort((a, b) => (a.dataRitiro || "").localeCompare(b.dataRitiro || ""));
+    if (!l.length) { alert("Nessun ordine da evadere."); return; }
+    const b = $("btn-pdf-ordini");
+    b.disabled = true;
+    try {
+      const JsPDF = await preparaPdf();
+      const doc = new JsPDF({ orientation: "landscape" });
+      doc.setFontSize(16);
+      doc.text("Ordini da evadere - " + formattaData(oggiISO()), 14, 15);
+      const totGusto = {};
+      let totPezzi = 0;
+      const body = l.map((o) => {
+        const righe = Object.entries(o.righe || {}).filter(([, q]) => q > 0);
+        let pz = 0;
+        righe.forEach(([id, q]) => { pz += Number(q); totGusto[id] = (totGusto[id] || 0) + Number(q); });
+        totPezzi += pz;
+        const cons = o.modalita === "consegna";
+        const dettagli = [cons ? o.indirizzo : "", o.note].filter(Boolean).join("\n");
+        return [formattaData(o.dataRitiro), cons ? "Consegna" : "Ritiro", o.cliente, o.telefono || "", dettagli, righe.map(([id, q]) => q + " x " + nomeArt(id)).join("\n"), pz, ""];
+      });
+      doc.autoTable({
+        startY: 22,
+        head: [["Data", "Tipo", "Cliente", "Telefono", "Indirizzo / note", "Panettoni", "Pezzi", "Fatto"]],
+        body,
+        styles: { fontSize: 9, valign: "top" },
+        headStyles: { fillColor: [31, 111, 92] },
+        columnStyles: { 6: { halign: "right" }, 7: { cellWidth: 16 } }
+      });
+      const rig = Object.entries(totGusto).map(([id, q]) => [nomeArt(id), q]);
+      rig.push(["TOTALE", totPezzi]);
+      doc.autoTable({
+        startY: doc.lastAutoTable.finalY + 10,
+        head: [["Da preparare per gusto", "Pezzi"]],
+        body: rig,
+        styles: { fontSize: 10 },
+        headStyles: { fillColor: [224, 137, 43] },
+        tableWidth: 90,
+        columnStyles: { 1: { halign: "right" } }
+      });
+      await esportaPdf(doc, "ordini-" + oggiISO() + ".pdf");
+    } catch (err) { alert("Impossibile creare il PDF: " + err.message); }
+    b.disabled = false;
+  });
+
+  $("btn-pdf-magazzino").addEventListener("click", async () => {
+    if (!articoli.length) { alert("Nessun gusto in magazzino."); return; }
+    const b = $("btn-pdf-magazzino");
+    b.disabled = true;
+    try {
+      const JsPDF = await preparaPdf();
+      const doc = new JsPDF();
+      doc.setFontSize(16);
+      doc.text("Magazzino panettoni - " + formattaData(oggiISO()), 14, 15);
+      const p = prenotati();
+      const ritirati = {};
+      ordini.filter((o) => o.stato === "ritirato").forEach((o) => {
+        Object.entries(o.righe || {}).forEach(([id, q]) => { ritirati[id] = (ritirati[id] || 0) + (Number(q) || 0); });
+      });
+      let tProd = 0, tReale = 0, tPren = 0, tDisp = 0;
+      const body = articoli.map((a) => {
+        const reale = Number(a.quantita) || 0;
+        const pren = p[a.id] || 0;
+        const prod = reale + (ritirati[a.id] || 0);
+        tProd += prod; tReale += reale; tPren += pren; tDisp += reale - pren;
+        return [a.nome, prod, reale, pren, reale - pren, a.dataScadenza ? formattaData(a.dataScadenza) : ""];
+      });
+      body.push(["TOTALE", tProd, tReale, tPren, tDisp, ""]);
+      doc.autoTable({
+        startY: 22,
+        head: [["Gusto", "Prodotti", "In magazzino", "Prenotati", "Disponibili", "Scadenza"]],
+        body,
+        styles: { fontSize: 10 },
+        headStyles: { fillColor: [31, 111, 92] },
+        columnStyles: { 1: { halign: "right" }, 2: { halign: "right" }, 3: { halign: "right" }, 4: { halign: "right" } },
+        didParseCell: (d) => { if (d.row.index === body.length - 1) d.cell.styles.fontStyle = "bold"; }
+      });
+      await esportaPdf(doc, "magazzino-" + oggiISO() + ".pdf");
+    } catch (err) { alert("Impossibile creare il PDF: " + err.message); }
+    b.disabled = false;
+  });
+
   // ---------- Modale produzione ----------
   function aggiornaTotaleProd() {
     let t = 0;
