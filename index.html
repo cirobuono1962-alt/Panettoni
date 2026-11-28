@@ -51,8 +51,8 @@
         <div class="toolbar">
           <input type="text" id="input-ricerca-ordini" placeholder="Cerca cliente..." />
           <select id="select-stato-ordini">
-            <option value="prenotato">Da ritirare</option>
-            <option value="ritirato">Ritirati</option>
+            <option value="prenotato">Da evadere</option>
+            <option value="ritirato">Evasi</option>
             <option value="">Tutti</option>
           </select>
         </div>
@@ -93,9 +93,20 @@
             <input type="tel" id="ord-telefono" inputmode="tel" />
           </div>
           <div class="campo">
-            <label for="ord-data">Data ritiro</label>
+            <label for="ord-data">Data</label>
             <input type="date" id="ord-data" required />
           </div>
+        </div>
+        <div class="campo">
+          <label for="ord-modalita">Ritiro o consegna</label>
+          <select id="ord-modalita">
+            <option value="ritiro">Ritiro (il cliente passa)</option>
+            <option value="consegna">Consegna (porto io)</option>
+          </select>
+        </div>
+        <div class="campo nascosto" id="campo-indirizzo">
+          <label for="ord-indirizzo">Indirizzo di consegna</label>
+          <input type="text" id="ord-indirizzo" placeholder="Via, numero, città" />
         </div>
         <div class="campo"><label>Panettoni (quantità)</label></div>
         <div id="ord-righe"></div>
