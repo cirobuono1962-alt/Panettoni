@@ -40,6 +40,9 @@ document.addEventListener("DOMContentLoaded", () => {
   // ---------- Render magazzino ----------
   function renderMagazzino() {
     const p = prenotati();
+    const prod = {};
+    produzioni.forEach((x) => { prod[x.articoloId] = (prod[x.articoloId] || 0) + (Number(x.quantita) || 0); });
+    const totProd = produzioni.reduce((s, x) => s + (Number(x.quantita) || 0), 0);
     let tot = 0, totDisp = 0;
     $("lista-articoli").innerHTML = articoli.length ? articoli.map((a) => {
       const s = statoArticolo(a, p[a.id] || 0);
@@ -52,11 +55,11 @@ document.addEventListener("DOMContentLoaded", () => {
       else if (s.inScadenza) b += `<span class="badge warn">Scade ${s.giorni === 0 ? "oggi" : "tra " + s.giorni + " gg"}</span>`;
       return `<div class="card ${cls}" data-id="${esc(a.id)}">
         <div class="info"><div class="titolo">${esc(a.nome)}</div>
-        <div class="dettagli">Reale ${a.quantita} · Prenotati ${p[a.id] || 0}${a.dataScadenza ? " · scad. " + formattaData(a.dataScadenza) : ""}</div>
+        <div class="dettagli">Prodotti ${prod[a.id] || 0} · Reale ${a.quantita} · Prenotati ${p[a.id] || 0}${a.dataScadenza ? " · scad. " + formattaData(a.dataScadenza) : ""}</div>
         <div class="dettagli">${b}</div></div>
         <div class="qta">${s.disponibili}<small>disponibili</small></div></div>`;
     }).join("") : '<div class="stato-vuoto">Nessun gusto. Aggiungine uno con "+ Gusto".</div>';
-    $("riepilogo-articoli").textContent = `${tot} pezzi in magazzino · ${totDisp} disponibili`;
+    $("riepilogo-articoli").textContent = `${totProd} prodotti in totale · ${tot} in magazzino · ${totDisp} disponibili`;
   }
 
   // ---------- Render ordini ----------
@@ -305,7 +308,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (err) { $("lista-articoli").innerHTML = '<div class="stato-vuoto">Errore: ' + esc(err.message) + "</div>"; return; }
       articoli = l; renderTutto();
     }));
-    unsubs.push(ascolta("produzioni", "data", (l) => { produzioni = l; renderProduzioni(); }));
+    unsubs.push(ascolta("produzioni", "data", (l) => { produzioni = l; renderMagazzino(); renderProduzioni(); }));
     unsubs.push(ascolta("ordini", "dataRitiro", (l, err) => {
       if (err) { $("lista-ordini").innerHTML = '<div class="stato-vuoto">Errore: ' + esc(err.message) + "</div>"; return; }
       ordini = l; renderTutto();
