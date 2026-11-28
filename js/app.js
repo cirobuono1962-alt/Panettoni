@@ -40,9 +40,14 @@ document.addEventListener("DOMContentLoaded", () => {
   // ---------- Render magazzino ----------
   function renderMagazzino() {
     const p = prenotati();
+    // Prodotti = giacenza reale + pezzi già ritirati (inventario + produzioni)
+    const ritirati = {};
+    ordini.filter((o) => o.stato === "ritirato").forEach((o) => {
+      Object.entries(o.righe || {}).forEach(([id, q]) => { ritirati[id] = (ritirati[id] || 0) + (Number(q) || 0); });
+    });
     const prod = {};
-    produzioni.forEach((x) => { prod[x.articoloId] = (prod[x.articoloId] || 0) + (Number(x.quantita) || 0); });
-    const totProd = produzioni.reduce((s, x) => s + (Number(x.quantita) || 0), 0);
+    let totProd = 0;
+    articoli.forEach((a) => { prod[a.id] = (Number(a.quantita) || 0) + (ritirati[a.id] || 0); totProd += prod[a.id]; });
     let tot = 0, totDisp = 0;
     $("lista-articoli").innerHTML = articoli.length ? articoli.map((a) => {
       const s = statoArticolo(a, p[a.id] || 0);
