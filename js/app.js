@@ -318,7 +318,8 @@ document.addEventListener("DOMContentLoaded", () => {
         body,
         styles: { fontSize: 9, valign: "top" },
         headStyles: { fillColor: [31, 111, 92] },
-        columnStyles: { 6: { halign: "right" }, 7: { cellWidth: 16 } }
+        columnStyles: { 6: { halign: "right" }, 7: { cellWidth: 16 } },
+        didParseCell: (d) => { if (d.section === "head" && d.column.index === 6) d.cell.styles.halign = "right"; }
       });
       const rig = Object.entries(totGusto).map(([id, q]) => [nomeArt(id), q]);
       rig.push(["TOTALE", totPezzi]);
@@ -329,7 +330,8 @@ document.addEventListener("DOMContentLoaded", () => {
         styles: { fontSize: 10 },
         headStyles: { fillColor: [224, 137, 43] },
         tableWidth: 90,
-        columnStyles: { 1: { halign: "right" } }
+        columnStyles: { 1: { halign: "right" } },
+        didParseCell: (d) => { if (d.section === "head" && d.column.index === 1) d.cell.styles.halign = "right"; }
       });
       await esportaPdf(doc, "ordini-" + oggiISO() + ".pdf");
     } catch (err) { alert("Impossibile creare il PDF: " + err.message); }
@@ -356,17 +358,20 @@ document.addEventListener("DOMContentLoaded", () => {
         const pren = p[a.id] || 0;
         const prod = reale + (ritirati[a.id] || 0);
         tProd += prod; tReale += reale; tPren += pren; tDisp += reale - pren;
-        return [a.nome, prod, reale, pren, reale - pren, a.dataScadenza ? formattaData(a.dataScadenza) : ""];
+        return [a.nome, prod, reale, pren, reale - pren];
       });
-      body.push(["TOTALE", tProd, tReale, tPren, tDisp, ""]);
+      body.push(["TOTALE", tProd, tReale, tPren, tDisp]);
       doc.autoTable({
         startY: 22,
-        head: [["Gusto", "Prodotti", "In magazzino", "Prenotati", "Disponibili", "Scadenza"]],
+        head: [["Gusto", "Prodotti", "In magazzino", "Prenotati", "Disponibili"]],
         body,
         styles: { fontSize: 10 },
         headStyles: { fillColor: [31, 111, 92] },
         columnStyles: { 1: { halign: "right" }, 2: { halign: "right" }, 3: { halign: "right" }, 4: { halign: "right" } },
-        didParseCell: (d) => { if (d.row.index === body.length - 1) d.cell.styles.fontStyle = "bold"; }
+        didParseCell: (d) => {
+          if (d.section === "head" && d.column.index >= 1) d.cell.styles.halign = "right";
+          if (d.section === "body" && d.row.index === body.length - 1) d.cell.styles.fontStyle = "bold";
+        }
       });
       await esportaPdf(doc, "magazzino-" + oggiISO() + ".pdf");
     } catch (err) { alert("Impossibile creare il PDF: " + err.message); }
