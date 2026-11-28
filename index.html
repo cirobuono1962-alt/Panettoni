@@ -56,6 +56,10 @@
             <option value="">Tutti</option>
           </select>
         </div>
+        <div class="barra-azioni">
+          <span class="testo-secondario">Elenco da stampare o inviare</span>
+          <button id="btn-pdf-ordini" class="btn btn-secondario btn-piccolo">🖨️ PDF ordini</button>
+        </div>
         <div id="riepilogo-ordini" class="riepilogo"></div>
         <div id="lista-ordini" class="lista"><div class="stato-vuoto">Caricamento...</div></div>
       </div>
@@ -67,6 +71,7 @@
         <div class="barra-azioni">
           <span class="testo-secondario">Giacenza reale, prenotati e disponibili</span>
           <span>
+            <button id="btn-pdf-magazzino" class="btn btn-secondario btn-piccolo">🖨️ PDF</button>
             <button id="btn-nuova-produzione" class="btn btn-primario btn-piccolo nascosto">+ Produzione</button>
             <button id="btn-nuovo-articolo" class="btn btn-accento btn-piccolo nascosto">+ Gusto</button>
           </span>
