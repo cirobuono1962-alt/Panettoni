@@ -80,7 +80,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const pezzi = righe.reduce((s, [, q]) => s + Number(q), 0);
       const g = giorniA(o.dataRitiro);
       let b = "";
-      if (o.stato === "ritirato") b = '<span class="badge ok">Ritirato</span>';
+      if (o.stato === "ritirato") b = `<span class="badge ok">${o.modalita === "consegna" ? "Consegnato" : "Ritirato"}</span>`;
       else if (g < 0) b = '<span class="badge">In ritardo</span>';
       else if (g === 0) b = '<span class="badge warn">Oggi</span>';
       else if (g === 1) b = '<span class="badge warn">Domani</span>';
@@ -88,7 +88,7 @@ document.addEventListener("DOMContentLoaded", () => {
       return `<div class="card ${cls}" data-id="${esc(o.id)}">
         <div class="info"><div class="titolo">${esc(o.cliente)}</div>
         <div class="dettagli">${righe.map(([id, q]) => q + "× " + esc(nomeArt(id))).join(", ")}</div>
-        <div class="dettagli">Ritiro ${formattaData(o.dataRitiro)} ${b}</div></div>
+        <div class="dettagli">${o.modalita === "consegna" ? "🚚 Consegna" : "🛍️ Ritiro"} ${formattaData(o.dataRitiro)} ${b}</div>${o.modalita === "consegna" && o.indirizzo ? `<div class="dettagli">${esc(o.indirizzo)}</div>` : ""}</div>
         <div class="qta">${pezzi}<small>pezzi</small></div></div>`;
     }).join("") : '<div class="stato-vuoto">Nessun ordine.</div>';
     const da = ordini.filter((o) => o.stato === "prenotato");
@@ -137,6 +137,8 @@ document.addEventListener("DOMContentLoaded", () => {
     $("ord-totale").textContent = "Totale: " + tot + " pezzi";
   }
   $("ord-righe").addEventListener("input", aggiornaTotale);
+  function aggiornaModalita() { $("campo-indirizzo").classList.toggle("nascosto", $("ord-modalita").value !== "consegna"); }
+  $("ord-modalita").addEventListener("change", aggiornaModalita);
 
   function apriOrdine(id) {
     editOrd = id ? ordini.find((x) => x.id === id) : null;
@@ -147,10 +149,13 @@ document.addEventListener("DOMContentLoaded", () => {
     $("ord-cliente").value = o?.cliente || "";
     $("ord-telefono").value = o?.telefono || "";
     $("ord-data").value = o?.dataRitiro || "";
+    $("ord-modalita").value = o?.modalita || "ritiro";
+    $("ord-indirizzo").value = o?.indirizzo || "";
+    aggiornaModalita();
     $("ord-note").value = o?.note || "";
     $("ord-righe").innerHTML = articoli.length ? righeHTML(o, prenotati()) : '<div class="stato-vuoto">Aggiungi prima i gusti nel Magazzino.</div>';
     const bloccato = !w || ritirato;
-    document.querySelectorAll("#form-ordine input, #form-ordine textarea").forEach((x) => (x.disabled = bloccato));
+    document.querySelectorAll("#form-ordine input, #form-ordine textarea, #form-ordine select").forEach((x) => (x.disabled = bloccato));
     $("btn-salva-ordine").classList.toggle("nascosto", bloccato);
     const ex = $("ord-azioni-extra");
     ex.innerHTML = "";
@@ -160,7 +165,7 @@ document.addEventListener("DOMContentLoaded", () => {
         b.type = "button"; b.className = "btn btn-blocco " + cls; b.style.marginTop = "10px"; b.textContent = txt;
         b.addEventListener("click", fn); ex.appendChild(b);
       };
-      if (!ritirato) add("✅ Segna come ritirato (scala il magazzino)", "btn-primario", async () => {
+      if (!ritirato) add((o.modalita === "consegna" ? "✅ Segna come consegnato (scala il magazzino)" : "✅ Segna come ritirato (scala il magazzino)"), "btn-primario", async () => {
         try { await cambiaStatoOrdine(o, "ritirato"); chiudiOrdine(); } catch (e) { alert("Errore: " + e.message); }
       });
       else add("↩️ Riporta a prenotato (rimette in magazzino)", "btn-secondario", async () => {
@@ -198,6 +203,8 @@ document.addEventListener("DOMContentLoaded", () => {
         cliente: $("ord-cliente").value.trim(),
         telefono: $("ord-telefono").value.trim(),
         dataRitiro: $("ord-data").value,
+        modalita: $("ord-modalita").value,
+        indirizzo: $("ord-modalita").value === "consegna" ? $("ord-indirizzo").value.trim() : "",
         note: $("ord-note").value.trim(),
         righe
       });
