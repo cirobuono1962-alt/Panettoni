@@ -44,6 +44,7 @@
     <div class="tab-bar">
       <button class="tab-btn attivo" data-tab="ordini">📋 Ordini</button>
       <button class="tab-btn" data-tab="magazzino">📦 Magazzino</button>
+      <button class="tab-btn" data-tab="vendite">🛒 Vendite</button>
     </div>
 
     <div id="tab-ordini" class="tab-content attivo">
@@ -64,6 +65,17 @@
         <div id="lista-ordini" class="lista"><div class="stato-vuoto">Caricamento...</div></div>
       </div>
       <button id="fab-ordine" class="fab nascosto" title="Nuova prenotazione">+</button>
+    </div>
+
+    <div id="tab-vendite" class="tab-content">
+      <div class="container">
+        <div class="barra-azioni">
+          <span class="testo-secondario">Vendita al banco (senza prenotazione)</span>
+          <button id="btn-nuova-vendita" class="btn btn-accento btn-piccolo nascosto">+ Vendita</button>
+        </div>
+        <div id="riepilogo-vendite" class="riepilogo"></div>
+        <div id="lista-vendite" class="lista"><div class="stato-vuoto">Caricamento...</div></div>
+      </div>
     </div>
 
     <div id="tab-magazzino" class="tab-content">
@@ -125,6 +137,29 @@
           <button type="submit" id="btn-salva-ordine" class="btn btn-accento">Salva</button>
         </div>
         <div id="ord-azioni-extra"></div>
+      </form>
+    </div>
+  </div>
+
+  <div id="modale-vendita" class="overlay nascosto">
+    <div class="modale">
+      <h2>Nuova vendita al dettaglio</h2>
+      <form id="form-vendita">
+        <div class="campo">
+          <label for="vend-data">Data</label>
+          <input type="date" id="vend-data" required />
+        </div>
+        <div class="campo"><label>Panettoni venduti (quantità)</label></div>
+        <div id="vend-righe"></div>
+        <div id="vend-totale" class="riepilogo"></div>
+        <div class="campo">
+          <label for="vend-note">Note (opzionale)</label>
+          <input type="text" id="vend-note" placeholder="Es. cliente di passaggio" />
+        </div>
+        <div class="modale-azioni">
+          <button type="button" id="btn-annulla-vendita" class="btn btn-secondario">Chiudi</button>
+          <button type="submit" id="btn-salva-vendita" class="btn btn-accento">Salva</button>
+        </div>
       </form>
     </div>
   </div>
