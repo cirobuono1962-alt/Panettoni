@@ -99,3 +99,24 @@ async function annullaProduzione(p) {
   batch.update(db.collection("articoli").doc(p.articoloId), { quantita: FV.increment(-Number(p.quantita)) });
   await batch.commit();
 }
+
+// ---- Vendita al dettaglio: registra e scala la giacenza ----
+async function registraVendita(data, righe, note) {
+  const FV = firebase.firestore.FieldValue;
+  const batch = db.batch();
+  batch.set(db.collection("vendite").doc(), { data, righe, note: note || "", creatoIl: FV.serverTimestamp(), creatoDa: currentUser.uid });
+  Object.entries(righe).forEach(([artId, q]) => {
+    batch.update(db.collection("articoli").doc(artId), { quantita: FV.increment(-Number(q)) });
+  });
+  await batch.commit();
+}
+
+async function annullaVendita(v) {
+  const FV = firebase.firestore.FieldValue;
+  const batch = db.batch();
+  batch.delete(db.collection("vendite").doc(v.id));
+  Object.entries(v.righe || {}).forEach(([artId, q]) => {
+    batch.update(db.collection("articoli").doc(artId), { quantita: FV.increment(Number(q)) });
+  });
+  await batch.commit();
+}

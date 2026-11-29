@@ -1,12 +1,17 @@
 // APP: un solo DOMContentLoaded
 document.addEventListener("DOMContentLoaded", () => {
   const $ = (id) => document.getElementById(id);
-  let articoli = [], ordini = [], produzioni = [];
+  let articoli = [], ordini = [], produzioni = [], vendite = [];
   let editArt = null, editOrd = null;
   let unsubs = [];
 
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const prenotati = () => calcolaPrenotati(ordini);
+  const venduti = () => {
+    const m = {};
+    vendite.forEach((v) => Object.entries(v.righe || {}).forEach(([id, q]) => { m[id] = (m[id] || 0) + (Number(q) || 0); }));
+    return m;
+  };
 
   // ---------- Login / password ----------
   $("form-login").addEventListener("submit", async (e) => {
@@ -47,7 +52,9 @@ document.addEventListener("DOMContentLoaded", () => {
     });
     const prod = {};
     let totProd = 0;
-    articoli.forEach((a) => { prod[a.id] = (Number(a.quantita) || 0) + (ritirati[a.id] || 0); totProd += prod[a.id]; });
+    const vend = venduti();
+    const totVend = Object.values(vend).reduce((s, q) => s + q, 0);
+    articoli.forEach((a) => { prod[a.id] = (Number(a.quantita) || 0) + (ritirati[a.id] || 0) + (vend[a.id] || 0); totProd += prod[a.id]; });
     let tot = 0, totDisp = 0;
     $("lista-articoli").innerHTML = articoli.length ? articoli.map((a) => {
       const s = statoArticolo(a, p[a.id] || 0);
@@ -64,7 +71,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <div class="dettagli">${b}</div></div>
         <div class="qta">${s.disponibili}<small>disponibili</small></div></div>`;
     }).join("") : '<div class="stato-vuoto">Nessun gusto. Aggiungine uno con "+ Gusto".</div>';
-    $("riepilogo-articoli").textContent = `${totProd} prodotti in totale · ${tot} in magazzino · ${totDisp} disponibili`;
+    $("riepilogo-articoli").textContent = `${totProd} prodotti in totale · ${totVend} venduti al dettaglio · ${tot} in magazzino · ${totDisp} disponibili`;
   }
 
   // ---------- Render ordini ----------
@@ -111,7 +118,7 @@ document.addEventListener("DOMContentLoaded", () => {
     try { await annullaProduzione(p); } catch (err) { alert("Errore: " + err.message); }
   });
 
-  function renderTutto() { renderMagazzino(); renderOrdini(); renderProduzioni(); }
+  function renderTutto() { renderMagazzino(); renderOrdini(); renderProduzioni(); renderVendite(); }
   ["input-ricerca-ordini", "select-stato-ordini"].forEach((id) => $(id).addEventListener("input", renderOrdini));
   $("lista-articoli").addEventListener("click", (e) => { const c = e.target.closest(".card"); if (c) apriArticolo(c.dataset.id); });
   $("lista-ordini").addEventListener("click", (e) => { const c = e.target.closest(".card"); if (c) apriOrdine(c.dataset.id); });
@@ -265,6 +272,75 @@ document.addEventListener("DOMContentLoaded", () => {
     b.disabled = false;
   });
 
+  // ---------- Vendite al dettaglio ----------
+  function renderVendite() {
+    const l = vendite.slice().sort((a, b) => (b.data || "").localeCompare(a.data || "")).slice(0, 50);
+    $("lista-vendite").innerHTML = l.length ? l.map((v) => {
+      const righe = Object.entries(v.righe || {}).filter(([, q]) => q > 0);
+      const pz = righe.reduce((s, [, q]) => s + Number(q), 0);
+      return `<div class="card" data-id="${esc(v.id)}"><div class="info">
+        <div class="titolo">${righe.map(([id, q]) => q + "× " + esc(nomeArt(id))).join(", ")}</div>
+        <div class="dettagli">${formattaData(v.data)}${v.note ? " · " + esc(v.note) : ""}</div></div>
+        <div class="qta">${pz}<small>pezzi</small></div></div>`;
+    }).join("") : '<div class="stato-vuoto">Nessuna vendita registrata.</div>';
+    const tot = Object.values(venduti()).reduce((s, q) => s + q, 0);
+    $("riepilogo-vendite").textContent = `${tot} pezzi venduti al dettaglio in totale · ${vendite.length} vendite`;
+  }
+  $("lista-vendite").addEventListener("click", async (e) => {
+    const c = e.target.closest(".card");
+    if (!c || !isAdmin()) return;
+    const v = vendite.find((x) => x.id === c.dataset.id);
+    if (!v || !confirm("Annullare questa vendita?\nI pezzi tornano in magazzino.")) return;
+    try { await annullaVendita(v); } catch (err) { alert("Errore: " + err.message); }
+  });
+
+  function aggiornaTotaleVend() {
+    let t = 0;
+    document.querySelectorAll("#vend-righe .riga-ordine").forEach((r) => {
+      const q = Number(r.querySelector("input").value) || 0;
+      t += q;
+      r.classList.toggle("eccesso", q > Number(r.dataset.disp));
+    });
+    $("vend-totale").textContent = "Totale: " + t + " pezzi";
+  }
+  $("vend-righe").addEventListener("input", aggiornaTotaleVend);
+  $("btn-nuova-vendita").addEventListener("click", () => {
+    const p = prenotati();
+    $("vend-data").value = oggiISO();
+    $("vend-note").value = "";
+    $("vend-righe").innerHTML = articoli.length ? articoli.map((a) => {
+      const disp = (Number(a.quantita) || 0) - (p[a.id] || 0);
+      return `<div class="riga-ordine" data-id="${esc(a.id)}" data-disp="${disp}" data-reale="${Number(a.quantita) || 0}">
+        <div class="nome">${esc(a.nome)}<small>disponibili: ${disp}</small></div>
+        <input type="number" class="qty-input" min="0" step="1" inputmode="numeric" placeholder="0" /></div>`;
+    }).join("") : '<div class="stato-vuoto">Aggiungi prima i gusti.</div>';
+    aggiornaTotaleVend();
+    $("modale-vendita").classList.remove("nascosto");
+  });
+  const chiudiVend = () => $("modale-vendita").classList.add("nascosto");
+  $("btn-annulla-vendita").addEventListener("click", chiudiVend);
+  $("modale-vendita").addEventListener("click", (e) => { if (e.target === $("modale-vendita")) chiudiVend(); });
+  $("form-vendita").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!puoScrivere()) return;
+    const righe = {};
+    const oltreDisp = [];
+    for (const r of document.querySelectorAll("#vend-righe .riga-ordine")) {
+      const q = Math.floor(Number(r.querySelector("input").value) || 0);
+      if (q <= 0) continue;
+      if (q > Number(r.dataset.reale)) { alert("Non puoi vendere più di quelli in magazzino: " + nomeArt(r.dataset.id) + " (" + r.dataset.reale + ")."); return; }
+      if (q > Number(r.dataset.disp)) oltreDisp.push(nomeArt(r.dataset.id));
+      righe[r.dataset.id] = q;
+    }
+    if (!Object.keys(righe).length) { alert("Inserisci almeno una quantità."); return; }
+    if (oltreDisp.length && !confirm("Stai usando panettoni già prenotati per: " + oltreDisp.join(", ") + ".\nVendere comunque?")) return;
+    const b = $("btn-salva-vendita");
+    b.disabled = true;
+    try { await registraVendita($("vend-data").value, righe, $("vend-note").value.trim()); chiudiVend(); }
+    catch (err) { alert("Errore nel salvataggio: " + err.message); }
+    b.disabled = false;
+  });
+
   // ---------- PDF ----------
   function caricaScript(src) {
     return new Promise((res, rej) => {
@@ -352,22 +428,24 @@ document.addEventListener("DOMContentLoaded", () => {
       ordini.filter((o) => o.stato === "ritirato").forEach((o) => {
         Object.entries(o.righe || {}).forEach(([id, q]) => { ritirati[id] = (ritirati[id] || 0) + (Number(q) || 0); });
       });
-      let tProd = 0, tReale = 0, tPren = 0, tDisp = 0;
+      const vend = venduti();
+      let tProd = 0, tVend = 0, tReale = 0, tPren = 0, tDisp = 0;
       const body = articoli.map((a) => {
         const reale = Number(a.quantita) || 0;
         const pren = p[a.id] || 0;
-        const prod = reale + (ritirati[a.id] || 0);
-        tProd += prod; tReale += reale; tPren += pren; tDisp += reale - pren;
-        return [a.nome, prod, reale, pren, reale - pren];
+        const v = vend[a.id] || 0;
+        const prod = reale + (ritirati[a.id] || 0) + v;
+        tProd += prod; tVend += v; tReale += reale; tPren += pren; tDisp += reale - pren;
+        return [a.nome, prod, v, reale, pren, reale - pren];
       });
-      body.push(["TOTALE", tProd, tReale, tPren, tDisp]);
+      body.push(["TOTALE", tProd, tVend, tReale, tPren, tDisp]);
       doc.autoTable({
         startY: 22,
-        head: [["Gusto", "Prodotti", "In magazzino", "Prenotati", "Disponibili"]],
+        head: [["Gusto", "Prodotti", "Vendite dettaglio", "In magazzino", "Prenotati", "Disponibili"]],
         body,
         styles: { fontSize: 10 },
         headStyles: { fillColor: [31, 111, 92] },
-        columnStyles: { 1: { halign: "right" }, 2: { halign: "right" }, 3: { halign: "right" }, 4: { halign: "right" } },
+        columnStyles: { 1: { halign: "right" }, 2: { halign: "right" }, 3: { halign: "right" }, 4: { halign: "right" }, 5: { halign: "right" } },
         didParseCell: (d) => {
           if (d.section === "head" && d.column.index >= 1) d.cell.styles.halign = "right";
           if (d.section === "body" && d.row.index === body.length - 1) d.cell.styles.fontStyle = "bold";
@@ -429,10 +507,12 @@ document.addEventListener("DOMContentLoaded", () => {
     $("fab-ordine").classList.toggle("nascosto", !w);
     $("btn-nuovo-articolo").classList.toggle("nascosto", !w);
     $("btn-nuova-produzione").classList.toggle("nascosto", !w);
+    $("btn-nuova-vendita").classList.toggle("nascosto", !w);
     unsubs.push(ascolta("articoli", "nome", (l, err) => {
       if (err) { $("lista-articoli").innerHTML = '<div class="stato-vuoto">Errore: ' + esc(err.message) + "</div>"; return; }
       articoli = l; renderTutto();
     }));
+    unsubs.push(ascolta("vendite", "data", (l) => { vendite = l; renderMagazzino(); renderVendite(); }));
     unsubs.push(ascolta("produzioni", "data", (l) => { produzioni = l; renderMagazzino(); renderProduzioni(); }));
     unsubs.push(ascolta("ordini", "dataRitiro", (l, err) => {
       if (err) { $("lista-ordini").innerHTML = '<div class="stato-vuoto">Errore: ' + esc(err.message) + "</div>"; return; }
